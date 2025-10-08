@@ -91,6 +91,21 @@ export default memo(
     return (
       <div ref={ref} className="dt-pagination" style={style}>
         <ul className="pagination pagination-sm">
+          {/* Previous button */}
+          <li className={currentPage === 0 ? 'disabled' : undefined}>
+            <a
+              href={`#page-${currentPage - 1}`}
+              role="button"
+              onClick={e => {
+                e.preventDefault();
+                if (currentPage > 0) {
+                  onPageChange(currentPage - 1);
+                }
+              }}
+            >
+              «
+            </a>
+          </li>
           {pageItems.map(item =>
             typeof item === 'number' ? (
               // actual page number
@@ -115,6 +130,21 @@ export default memo(
               </li>
             ),
           )}
+          {/* Next button */}
+          <li className={currentPage === pageCount - 1 ? 'disabled' : undefined}>
+            <a
+              href={`#page-${currentPage + 1}`}
+              role="button"
+              onClick={e => {
+                e.preventDefault();
+                if (currentPage < pageCount - 1) {
+                  onPageChange(currentPage + 1);
+                }
+              }}
+            >
+              »
+            </a>
+          </li>
         </ul>
       </div>
     );
