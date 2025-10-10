@@ -61,9 +61,57 @@ export function isProbablyHTML(text: string) {
     return true;
   }
 
-  const parser = new DOMParser();
-  const doc = parser.parseFromString(cleanedStr, 'text/html');
-  return Array.from(doc.body.childNodes).some(({ nodeType }) => nodeType === 1);
+  // Check if the string contains balanced HTML tags
+  // This is more conservative than using DOMParser which treats any < > as HTML
+  const htmlTagPattern = /<[^>]+>/g;
+  const matches = cleanedStr.match(htmlTagPattern);
+  
+  if (!matches) {
+    return false;
+  }
+
+  // Check if we have proper opening/closing tag pairs or self-closing tags
+  const hasProperHtmlStructure = matches.some(tag => {
+    // Self-closing tags like <br/>, <img/>, etc.
+    if (tag.endsWith('/>')) {
+      return true;
+    }
+    // Opening tags that should have closing tags
+    const tagName = tag.match(/<(\w+)/)?.[1];
+    if (tagName) {
+      const closingTag = `</${tagName}>`;
+      return cleanedStr.includes(closingTag);
+    }
+    return false;
+  });
+
+  if (!hasProperHtmlStructure) {
+    return false;
+  }
+
+  // Additional check: if the content inside tags looks like plain text data
+  // (like emails, URLs, or other non-HTML content), don't treat as HTML
+  const contentBetweenTags = cleanedStr.replace(/<[^>]*>/g, ' ').trim();
+  
+  // Check if content looks like structured data rather than HTML content
+  const looksLikeData = 
+    // Email patterns
+    /@/.test(contentBetweenTags) ||
+    // URL patterns  
+    /https?:\/\//.test(contentBetweenTags) ||
+    // Common data patterns with angle brackets
+    /<[^>]*@[^>]*>/.test(cleanedStr) ||
+    // Mathematical expressions
+    /[<>=!]+/.test(contentBetweenTags) ||
+    // Very short content (likely not meaningful HTML)
+    contentBetweenTags.length < 3;
+
+  // If it looks like data rather than HTML content, don't treat as HTML
+  if (looksLikeData) {
+    return false;
+  }
+
+  return true;
 }
 
 export function sanitizeHtmlIfNeeded(htmlString: string) {
@@ -80,7 +128,18 @@ export function safeHtmlSpan(possiblyHtmlString: string) {
       />
     );
   }
-  return possiblyHtmlString;
+  // Always escape angle brackets for plain text to prevent them from being interpreted as HTML
+  return escapeHtml(possiblyHtmlString);
+}
+
+// Helper function to escape HTML characters for safe display
+export function escapeHtml(text: string): string {
+  return text
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
 }
 
 export function removeHTMLTags(str: string): string {

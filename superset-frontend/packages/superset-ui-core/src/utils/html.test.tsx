@@ -21,6 +21,7 @@ import {
   isProbablyHTML,
   sanitizeHtmlIfNeeded,
   safeHtmlSpan,
+  escapeHtml,
   removeHTMLTags,
   isJsonString,
   getParagraphContents,
@@ -77,10 +78,36 @@ describe('safeHtmlSpan', () => {
     );
   });
 
-  test('should return the input string as is when it is not HTML', () => {
+  test('should return the input string escaped when it is not HTML', () => {
     const plainText = 'Just a plain text';
     const result = safeHtmlSpan(plainText);
     expect(result).toEqual(plainText);
+  });
+
+  test('should escape angle brackets in plain text', () => {
+    const textWithBrackets = '<user@example.com>';
+    const result = safeHtmlSpan(textWithBrackets);
+    expect(result).toEqual('&lt;user@example.com&gt;');
+  });
+});
+
+describe('escapeHtml', () => {
+  test('should escape HTML characters', () => {
+    const input = '<div>Hello & "world"</div>';
+    const result = escapeHtml(input);
+    expect(result).toBe('&lt;div&gt;Hello &amp; &quot;world&quot;&lt;/div&gt;');
+  });
+
+  test('should escape angle brackets', () => {
+    const input = '<user@example.com>';
+    const result = escapeHtml(input);
+    expect(result).toBe('&lt;user@example.com&gt;');
+  });
+
+  test('should escape quotes', () => {
+    const input = 'He said "Hello" and \'Goodbye\'';
+    const result = escapeHtml(input);
+    expect(result).toBe('He said &quot;Hello&quot; and &#39;Goodbye&#39;');
   });
 });
 
