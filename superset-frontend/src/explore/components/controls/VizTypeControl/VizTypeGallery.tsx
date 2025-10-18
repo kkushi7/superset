@@ -22,6 +22,7 @@ import {
   ReactElement,
   useCallback,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -438,10 +439,61 @@ const doesVizMatchSelector = (viz: ChartMetadata, selector: string) =>
 export default function VizTypeGallery(props: VizTypeGalleryProps) {
   const { selectedViz, onChange, onDoubleClick, className, denyList } = props;
   const { mountedPluginMetadata } = usePluginContext();
-  const searchInputRef = useRef<HTMLInputElement>();
+  const searchInputRef = useRef<any>();
   const [searchInputValue, setSearchInputValue] = useState('');
   const [isSearchFocused, setIsSearchFocused] = useState(true);
   const isActivelySearching = isSearchFocused && !!searchInputValue;
+
+  // Callback ref to handle focus when the input is mounted
+  const setSearchInputRef = useCallback((node: any) => {
+    if (node) {
+      searchInputRef.current = node;
+      console.log('Search input ref set, attempting to focus...');
+      // Focus immediately when the ref is set
+      setTimeout(() => {
+        console.log('Focusing search input...');
+        // Try to focus the input element directly
+        const inputElement = node.input || node;
+        if (inputElement && typeof inputElement.focus === 'function') {
+          inputElement.focus();
+          console.log('Search input focused:', document.activeElement === inputElement);
+        }
+      }, 0);
+    }
+  }, []);
+
+  // Auto-focus the search input when the component mounts (modal opens)
+  useLayoutEffect(() => {
+    console.log('VizTypeGallery mounted, searchInputRef.current:', searchInputRef.current);
+    // Use a small delay to ensure the modal is fully rendered and visible
+    const focusSearchInput = () => {
+      if (searchInputRef.current) {
+        console.log('Attempting to focus search input from useLayoutEffect...');
+        // Try to focus the input element directly
+        const inputElement = searchInputRef.current.input || searchInputRef.current;
+        if (inputElement && typeof inputElement.focus === 'function') {
+          inputElement.focus();
+          console.log('Search input focused from useLayoutEffect:', document.activeElement === inputElement);
+        }
+      } else {
+        console.log('searchInputRef.current is null in useLayoutEffect');
+      }
+    };
+    
+    // Try to focus immediately
+    focusSearchInput();
+    
+    // Also try after a short delay to handle modal animation timing
+    const timeoutId = setTimeout(focusSearchInput, 100);
+    
+    // Try one more time after a longer delay to ensure modal is fully open
+    const timeoutId2 = setTimeout(focusSearchInput, 300);
+    
+    return () => {
+      clearTimeout(timeoutId);
+      clearTimeout(timeoutId2);
+    };
+  }, []); // Empty dependency array means this runs once on mount
 
   const selectedVizMetadata: ChartMetadata | null = selectedViz
     ? mountedPluginMetadata[selectedViz]
@@ -729,7 +781,7 @@ export default function VizTypeGallery(props: VizTypeGalleryProps) {
       <SearchWrapper>
         <Input
           type="text"
-          ref={searchInputRef as any /* cast required because emotion */}
+          ref={setSearchInputRef}
           value={searchInputValue}
           placeholder={t('Search all charts')}
           onChange={changeSearch}
