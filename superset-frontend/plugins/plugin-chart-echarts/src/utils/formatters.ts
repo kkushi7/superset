@@ -78,7 +78,7 @@ export function getTooltipTimeFormatter(
   format?: string,
 ): TimeFormatter | StringConstructor {
   if (format === SMART_DATE_ID) {
-    return getSmartDateDetailedFormatter();
+    return getSmartDateVerboseFormatter();
   }
   if (format) {
     return getTimeFormatter(format);
@@ -88,12 +88,16 @@ export function getTooltipTimeFormatter(
 
 export function getXAxisFormatter(
   format?: string,
-): TimeFormatter | StringConstructor | undefined {
+): TimeFormatter | StringConstructor {
+  console.log('getXAxisFormatter called with format:', format);
   if (format === SMART_DATE_ID || !format) {
-    return undefined;
+    console.log('Using smart date formatter');
+    return getSmartDateFormatter(); // Use smart date formatter instead of undefined
   }
   if (format) {
+    console.log('Using custom formatter:', format);
     return getTimeFormatter(format);
   }
+  console.log('Using String constructor');
   return String;
 }
