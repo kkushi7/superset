@@ -64,6 +64,7 @@ import * as exploreActions from 'src/explore/actions/exploreActions';
 import * as saveModalActions from 'src/explore/actions/saveModalActions';
 import { useTabId } from 'src/hooks/useTabId';
 import withToasts from 'src/components/MessageToasts/withToasts';
+import useDocumentTitle from 'src/hooks/useDocumentTitle';
 import ExploreChartPanel from '../ExploreChartPanel';
 import ConnectedControlPanelsContainer from '../ControlPanelsContainer';
 import SaveModal from '../SaveModal';
@@ -267,6 +268,12 @@ function ExploreViewContainer(props) {
   const tabId = useTabId();
 
   const theme = useTheme();
+
+  // Keep browser tab title in sync with current chart name and restore on unmount
+  useDocumentTitle(props.sliceName || props.slice?.slice_name || null, {
+    defaultTitle: t('Superset'),
+    restoreOnUnmount: true,
+  });
 
   const addHistory = useCallback(
     async ({ isReplace = false, title } = {}) => {
