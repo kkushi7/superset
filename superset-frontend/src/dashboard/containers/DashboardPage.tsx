@@ -59,6 +59,7 @@ import {
 import SyncDashboardState, {
   getDashboardContextLocalStorage,
 } from '../components/SyncDashboardState';
+import useDocumentTitle from 'src/hooks/useDocumentTitle';
 
 export const DashboardPageIdContext = createContext('');
 
@@ -71,7 +72,7 @@ const DashboardBuilder = lazy(
     ),
 );
 
-const originalDocumentTitle = document.title;
+// Title management moved to a shared hook to ensure consistent cleanup/reset
 
 type PageProps = {
   idOrSlug: string;
@@ -199,14 +200,7 @@ export const DashboardPage: FC<PageProps> = ({ idOrSlug }: PageProps) => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [readyToRender]);
 
-  useEffect(() => {
-    if (dashboard_title) {
-      document.title = dashboard_title;
-    }
-    return () => {
-      document.title = originalDocumentTitle;
-    };
-  }, [dashboard_title]);
+  useDocumentTitle(dashboard_title, { defaultTitle: t('Superset'), restoreOnUnmount: true });
 
   useEffect(() => {
     if (typeof css === 'string') {
