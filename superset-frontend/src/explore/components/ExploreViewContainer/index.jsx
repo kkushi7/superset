@@ -31,6 +31,7 @@ import {
   useComponentDidMount,
   usePrevious,
 } from '@superset-ui/core';
+import { useUnsavedChangesWarning } from 'src/hooks/useUnsavedChangesWarning';
 import { debounce, isEqual, isObjectLike, omit, pick } from 'lodash';
 import { Resizable } from 're-resizable';
 import { usePluginContext } from 'src/components/DynamicPlugins';
@@ -496,6 +497,75 @@ function ExploreViewContainer(props) {
     return false;
   }, [lastQueriedControls, props.controls]);
 
+  // Determine if there are unsaved changes
+  // Consider unsaved if controls have changed (chartIsStale) and we're not in standalone mode
+  const hasUnsavedChanges = useMemo(() => {
+    return !props.standalone && chartIsStale;
+  }, [props.standalone, chartIsStale]);
+
+  // Handle save action
+  // If there's an existing slice, save it directly (overwrite) using updateSlice
+  // Otherwise, open the save modal for the user to provide chart name
+  const handleSave = useCallback(async () => {
+    if (props.slice) {
+      // Existing chart - save directly using updateSlice (same as SaveModal)
+      try {
+        // Ensure form_data is set in state (remove url_params like SaveModal does)
+        const formData = { ...props.form_data };
+        delete formData.url_params;
+        props.actions.setFormData(formData);
+
+        // Get current slice dashboards
+        const sliceDashboards = await props.actions.getSliceDashboards(
+          props.slice,
+        );
+
+        // Update the slice with current form data
+        const result = await props.actions.updateSlice(
+          props.slice,
+          props.slice.slice_name || props.sliceName || 'Untitled',
+          sliceDashboards,
+          null, // No dashboard being added
+        );
+
+        // After save, update lastQueriedControls to clear unsaved changes
+        setLastQueriedControls(props.controls);
+        return result;
+      } catch (error) {
+        // If save fails, rethrow so the modal stays open
+        console.error('Failed to save chart:', error);
+        throw error;
+      }
+    } else {
+      // New chart - open save modal for user to provide name
+      // We open the modal and return a result indicating we should NOT navigate yet
+      // The user will complete the save in the SaveModal, and after save completes,
+      // the URL will change which will reload the explore and reset chartIsStale
+      props.actions.setSaveChartModalVisibility(true);
+      // Return an object indicating we should not navigate yet
+      // Navigation will be blocked again if user tries to navigate before completing save
+      return { shouldNavigate: false };
+    }
+  }, [props.actions, props.form_data, props.slice, props.sliceName, props.controls]);
+
+  // Handle discard - just allow navigation (don't reset controls)
+  const handleDiscard = useCallback(() => {
+    // Navigation will proceed, controls remain changed but user is leaving
+    // This is intentional - user explicitly chose to discard
+  }, []);
+
+  // Navigation blocking hook
+  const { modal: unsavedChangesModal, prompt: unsavedChangesPrompt } =
+    useUnsavedChangesWarning({
+      hasUnsavedChanges,
+      onSave: handleSave,
+      onDiscard: handleDiscard,
+      title: t('Unsaved changes in Explore'),
+      message: t(
+        'You have unsaved changes in the Explore view. If you leave this page, your changes will be lost.',
+      ),
+    });
+
   useChangeEffect(props.saveAction, () => {
     if (['saveas', 'overwrite'].includes(props.saveAction)) {
       onQuery();
@@ -568,6 +638,8 @@ function ExploreViewContainer(props) {
 
   return (
     <ExploreContainer>
+      {unsavedChangesPrompt}
+      {unsavedChangesModal}
       <ConnectedExploreChartHeader
         actions={props.actions}
         canOverwrite={props.can_overwrite}

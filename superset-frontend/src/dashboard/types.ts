@@ -101,6 +101,11 @@ export type DashboardState = {
   hasUnsavedChanges: boolean;
   dashboardIsSaving: boolean;
   colorScheme: string;
+  colorNamespace?: string;
+  css?: string;
+  refreshFrequency?: number;
+  shouldPersistRefreshFrequency?: boolean;
+  lastModifiedTime?: number;
   sliceIds: number[];
   directPathLastUpdated: number;
   focusedFilterField?: {
