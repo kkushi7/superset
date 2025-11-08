@@ -29,6 +29,9 @@ import {
   useElementOnScreen,
 } from '@superset-ui/core';
 import { useDispatch, useSelector } from 'react-redux';
+import { useUnsavedChangesWarning } from 'src/hooks/useUnsavedChangesWarning';
+import { saveDashboardRequest, setUnsavedChanges } from 'src/dashboard/actions/dashboardState';
+import { SAVE_TYPE_OVERWRITE } from 'src/dashboard/util/constants';
 import ErrorBoundary from 'src/components/ErrorBoundary';
 import BuilderComponentPane from 'src/dashboard/components/BuilderComponentPane';
 import DashboardHeader from 'src/dashboard/components/Header';
@@ -56,6 +59,7 @@ import {
 } from 'src/dashboard/actions/dashboardLayout';
 import {
   DASHBOARD_GRID_ID,
+  DASHBOARD_HEADER_ID,
   DASHBOARD_ROOT_DEPTH,
   DASHBOARD_ROOT_ID,
   DashboardStandaloneMode,
@@ -390,6 +394,30 @@ const DashboardBuilder = () => {
   const dashboardIsSaving = useSelector<RootState, boolean>(
     ({ dashboardState }) => dashboardState.dashboardIsSaving,
   );
+  const hasUnsavedChanges = useSelector<RootState, boolean>(
+    ({ dashboardState }) => dashboardState.hasUnsavedChanges,
+  );
+  const dashboardInfo = useSelector<RootState, any>(
+    ({ dashboardInfo }) => dashboardInfo,
+  );
+  const customCss = useSelector<RootState, string>(
+    ({ dashboardState }) => dashboardState.css || '',
+  );
+  const colorNamespace = useSelector<RootState, string | undefined>(
+    ({ dashboardState }) => dashboardState.colorNamespace,
+  );
+  const colorScheme = useSelector<RootState, string | undefined>(
+    ({ dashboardState }) => dashboardState.colorScheme,
+  );
+  const refreshFrequency = useSelector<RootState, number>(
+    ({ dashboardState }) => dashboardState.refreshFrequency || 0,
+  );
+  const shouldPersistRefreshFrequency = useSelector<RootState, boolean>(
+    ({ dashboardState }) => !!dashboardState.shouldPersistRefreshFrequency,
+  );
+  const lastModifiedTime = useSelector<RootState, number>(
+    ({ dashboardState }) => dashboardState.lastModifiedTime || 0,
+  );
   const fullSizeChartId = useSelector<RootState, number | null>(
     state => state.dashboardState.fullSizeChartId,
   );
@@ -419,6 +447,84 @@ const DashboardBuilder = () => {
     dropResult => dispatch(handleComponentDrop(dropResult)),
     [dispatch],
   );
+
+  // Navigation blocking for unsaved changes
+  const shouldBlockNavigation = editMode && hasUnsavedChanges;
+
+  // Handle save action - trigger dashboard save
+  const handleSave = useCallback(async () => {
+    if (!dashboardInfo || !dashboardLayout) {
+      return;
+    }
+
+    // Get dashboard title from layout (same as Header component does)
+    const dashboardTitle =
+      dashboardLayout[DASHBOARD_HEADER_ID]?.meta?.text ||
+      dashboardInfo.dashboard_title ||
+      t('[ untitled dashboard ]');
+
+    const currentColorNamespace =
+      dashboardInfo?.metadata?.color_namespace || colorNamespace;
+    const currentColorScheme =
+      dashboardInfo?.metadata?.color_scheme || colorScheme;
+    const actualLastModifiedTime = Math.max(
+      lastModifiedTime,
+      dashboardInfo.last_modified_time || 0,
+    );
+
+    const data = {
+      certified_by: dashboardInfo.certified_by,
+      certification_details: dashboardInfo.certification_details,
+      css: customCss,
+      dashboard_title: dashboardTitle,
+      last_modified_time: actualLastModifiedTime,
+      owners: dashboardInfo.owners || [],
+      roles: dashboardInfo.roles || [],
+      slug: dashboardInfo.slug || null,
+      metadata: {
+        ...dashboardInfo?.metadata,
+        color_namespace: currentColorNamespace,
+        color_scheme: currentColorScheme,
+        positions: dashboardLayout,
+        refresh_frequency: shouldPersistRefreshFrequency
+          ? refreshFrequency
+          : dashboardInfo.metadata?.refresh_frequency || 0,
+      },
+    };
+
+    await dispatch(saveDashboardRequest(data, dashboardInfo.id, SAVE_TYPE_OVERWRITE));
+  }, [
+    dispatch,
+    dashboardInfo,
+    dashboardLayout,
+    customCss,
+    colorNamespace,
+    colorScheme,
+    refreshFrequency,
+    shouldPersistRefreshFrequency,
+    lastModifiedTime,
+  ]);
+
+  // Handle discard - clear unsaved changes and exit edit mode
+  const handleDiscard = useCallback(() => {
+    dispatch(setUnsavedChanges(false));
+    // Remove edit parameter from URL to exit edit mode
+    const url = new URL(window.location.href);
+    url.searchParams.delete('edit');
+    window.location.assign(url);
+  }, [dispatch]);
+
+  // Navigation blocking hook
+  const { modal: unsavedChangesModal, prompt: unsavedChangesPrompt } =
+    useUnsavedChangesWarning({
+      hasUnsavedChanges: shouldBlockNavigation,
+      onSave: handleSave,
+      onDiscard: handleDiscard,
+      title: t('Unsaved changes in Dashboard'),
+      message: t(
+        'You have unsaved changes in the Dashboard. If you leave this page, your changes will be lost.',
+      ),
+    });
 
   const headerRef = useRef<HTMLDivElement>(null);
   const dashboardRoot = dashboardLayout[DASHBOARD_ROOT_ID];
@@ -719,6 +825,8 @@ const DashboardBuilder = () => {
           `}
         />
       )}
+      {unsavedChangesPrompt}
+      {unsavedChangesModal}
     </DashboardWrapper>
   );
 };
