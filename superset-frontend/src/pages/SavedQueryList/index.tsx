@@ -61,6 +61,7 @@ import Icons from 'src/components/Icons';
 import { UserWithPermissionsAndRoles } from 'src/types/bootstrapTypes';
 import SavedQueryPreviewModal from 'src/features/queries/SavedQueryPreviewModal';
 import { findPermission } from 'src/utils/findPermission';
+import copyTextToClipboard from 'src/utils/copy';
 
 const PAGE_SIZE = 25;
 const PASSWORDS_NEEDED_MESSAGE = t(
@@ -242,42 +243,64 @@ function SavedQueryList({
   menuData.buttons = subMenuButtons;
 
   // Action methods
-  const openInSqlLab = (id: number, openInNewWindow: boolean) => {
-    if (openInNewWindow) {
-      window.open(`/sqllab?savedQueryId=${id}`);
-    } else {
-      history.push(`/sqllab?savedQueryId=${id}`);
-    }
-  };
-
-  const copyQueryLink = useCallback(
-    async (savedQuery: SavedQueryObject) => {
+  const copyQueryLinkToClipboard = useCallback(
+    async (savedQuery: SavedQueryObject): Promise<boolean> => {
       try {
-        const payload = {
-          dbId: savedQuery.db_id,
-          name: savedQuery.label,
-          schema: savedQuery.schema,
-          catalog: savedQuery.catalog,
-          sql: savedQuery.sql,
-          autorun: false,
-          templateParams: null,
-        };
+        // Generate URL in the format: {origin}/sqllab?savedQueryId={id}
+        const url = `${window.location.origin}/sqllab?savedQueryId=${savedQuery.id}`;
 
-        const response = await SupersetClient.post({
-          endpoint: '/api/v1/sqllab/permalink',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(payload),
-        });
-
-        const { url: permalink } = response.json;
-
-        await navigator.clipboard.writeText(permalink);
+        // Use the utility function that handles browser compatibility
+        await copyTextToClipboard(() => Promise.resolve(url));
         addSuccessToast(t('Link Copied!'));
+        // Small delay to ensure toast is visible before navigation
+        await new Promise(resolve => setTimeout(resolve, 100));
+        return true;
       } catch (error) {
-        addDangerToast(t('There was an error generating the permalink.'));
+        console.error('Error copying query link:', error);
+        addDangerToast(t('There was an error copying the link.'));
+        // Small delay even on error to ensure toast is visible
+        await new Promise(resolve => setTimeout(resolve, 100));
+        return false;
       }
     },
     [addDangerToast, addSuccessToast],
+  );
+
+  const openInSqlLab = useCallback(
+    async (
+      savedQuery: SavedQueryObject,
+      openInNewWindow: boolean,
+    ): Promise<void> => {
+      try {
+        // Copy link to clipboard first and wait for completion
+        await copyQueryLinkToClipboard(savedQuery);
+      } catch (error) {
+        // Error is already handled in copyQueryLinkToClipboard via toast notifications
+        // Continue with navigation even if copy fails
+        console.error('Error copying link to clipboard:', error);
+      }
+
+      // Navigate after clipboard operation completes (success or failure)
+      try {
+        if (openInNewWindow) {
+          window.open(`/sqllab?savedQueryId=${savedQuery.id}`);
+        } else {
+          history.push(`/sqllab?savedQueryId=${savedQuery.id}`);
+        }
+      } catch (error) {
+        addDangerToast(t('There was an error navigating to SQL Lab.'));
+        console.error('Error navigating to SQL Lab:', error);
+        throw error;
+      }
+    },
+    [copyQueryLinkToClipboard, history, addDangerToast],
+  );
+
+  const copyQueryLink = useCallback(
+    async (savedQuery: SavedQueryObject) => {
+      await copyQueryLinkToClipboard(savedQuery);
+    },
+    [copyQueryLinkToClipboard],
   );
 
   const handleQueryDelete = ({ id, label }: SavedQueryObject) => {
@@ -331,9 +354,21 @@ function SavedQueryList({
         Header: t('Name'),
         Cell: ({
           row: {
-            original: { id, label },
+            original,
           },
-        }: any) => <Link to={`/sqllab?savedQueryId=${id}`}>{label}</Link>,
+        }: any) => (
+          <Link
+            to="#"
+            onClick={(e: React.MouseEvent) => {
+              e.preventDefault();
+              openInSqlLab(original, e.metaKey || e.ctrlKey).catch(error => {
+                console.error('Error opening query in SQL Lab:', error);
+              });
+            }}
+          >
+            {original.label}
+          </Link>
+        ),
       },
       {
         accessor: 'description',
@@ -424,8 +459,12 @@ function SavedQueryList({
           const handlePreview = () => {
             handleSavedQueryPreview(original.id);
           };
-          const handleEdit = ({ metaKey }: MouseEvent) =>
-            openInSqlLab(original.id, Boolean(metaKey));
+          const handleEdit = ({ metaKey }: MouseEvent) => {
+            openInSqlLab(original, Boolean(metaKey)).catch(error => {
+              // Error is already handled in openInSqlLab via toast notifications
+              console.error('Error opening query in SQL Lab:', error);
+            });
+          };
           const handleCopy = () => copyQueryLink(original);
           const handleExport = () => handleBulkSavedQueryExport([original]);
           const handleDelete = () => setQueryCurrentlyDeleting(original);
@@ -479,7 +518,7 @@ function SavedQueryList({
         hidden: true,
       },
     ],
-    [canDelete, canEdit, canExport, copyQueryLink, handleSavedQueryPreview],
+    [canDelete, canEdit, canExport, copyQueryLink, handleSavedQueryPreview, openInSqlLab],
   );
 
   const filters: Filters = useMemo(

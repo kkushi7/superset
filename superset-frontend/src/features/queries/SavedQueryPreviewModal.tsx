@@ -55,13 +55,19 @@ const StyledModal = styled(Modal)`
 type SavedQueryObject = {
   id: number;
   label: string;
-  sql: string;
+  sql: string | null;
+  db_id: number;
+  schema: string;
+  catalog: string | null;
 };
 
 interface SavedQueryPreviewModalProps extends ToastProps {
   fetchData: (id: number) => {};
   onHide: () => void;
-  openInSqlLab: (id: number, openInNewWindow: boolean) => {};
+  openInSqlLab: (
+    savedQuery: SavedQueryObject,
+    openInNewWindow: boolean,
+  ) => Promise<void>;
   queries: Array<SavedQueryObject>;
   savedQuery: SavedQueryObject;
   show: boolean;
@@ -97,6 +103,7 @@ const SavedQueryPreviewModal: FunctionComponent<
             <Button
               data-test="previous-saved-query"
               key="previous-saved-query"
+              placement="top"
               disabled={disablePrevious}
               onClick={() => handleDataChange(true)}
             >
@@ -105,6 +112,7 @@ const SavedQueryPreviewModal: FunctionComponent<
             <Button
               data-test="next-saved-query"
               key="next-saved-query"
+              placement="top"
               disabled={disableNext}
               onClick={() => handleDataChange(false)}
             >
@@ -114,9 +122,13 @@ const SavedQueryPreviewModal: FunctionComponent<
               data-test="open-in-sql-lab"
               key="open-in-sql-lab"
               buttonStyle="primary"
-              onClick={({ metaKey }) =>
-                openInSqlLab(savedQuery.id, Boolean(metaKey))
-              }
+              placement="top"
+              onClick={({ metaKey }: { metaKey: boolean }) => {
+                openInSqlLab(savedQuery, Boolean(metaKey)).catch(error => {
+                  // Error is already handled in openInSqlLab via toast notifications
+                  console.error('Error opening query in SQL Lab:', error);
+                });
+              }}
             >
               {t('Open in SQL Lab')}
             </Button>

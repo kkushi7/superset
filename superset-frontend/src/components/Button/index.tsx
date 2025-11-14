@@ -22,14 +22,18 @@ import {
   ReactNode,
   Fragment,
   MouseEventHandler,
+  ComponentProps,
 } from 'react';
 
 import { mix } from 'polished';
 import cx from 'classnames';
+// @ts-ignore - antd-v5 is an alias for antd
+// eslint-disable-next-line no-restricted-imports
 import { Button as AntdButton } from 'antd-v5';
 import { useTheme } from '@superset-ui/core';
 import { Tooltip, TooltipProps } from 'src/components/Tooltip';
-import { ButtonProps as AntdButtonProps } from 'antd-v5/lib/button';
+
+type AntdButtonProps = ComponentProps<typeof AntdButton>;
 
 export type OnClickHandler = MouseEventHandler<HTMLElement>;
 
@@ -46,15 +50,15 @@ export type ButtonStyle =
 
 export type ButtonSize = 'default' | 'small' | 'xsmall';
 
-export type ButtonProps = Omit<AntdButtonProps, 'css'> &
-  Pick<TooltipProps, 'placement'> & {
-    tooltip?: ReactNode;
-    className?: string;
-    buttonSize?: ButtonSize;
-    buttonStyle?: ButtonStyle;
-    cta?: boolean;
-    showMarginRight?: boolean;
-  };
+export type ButtonProps = Omit<AntdButtonProps, 'css'> & {
+  placement?: TooltipProps['placement'];
+  tooltip?: ReactNode;
+  className?: string;
+  buttonSize?: ButtonSize;
+  buttonStyle?: ButtonStyle;
+  cta?: boolean;
+  showMarginRight?: boolean;
+};
 
 const decideType = (buttonStyle: ButtonStyle) => {
   const typeMap: Record<

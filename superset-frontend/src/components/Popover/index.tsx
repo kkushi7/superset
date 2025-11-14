@@ -16,13 +16,23 @@
  * specific language governing permissions and limitations
  * under the License.
  */
-import { Popover as AntdPopover } from 'antd-v5';
-import { PopoverProps as AntdPopoverProps } from 'antd-v5/lib/popover';
+import { ReactNode } from 'react';
+// eslint-disable-next-line no-restricted-imports
+// @ts-ignore - module aliases for antd v5
+import AntdPopover from 'antd-v5/lib/popover';
 
-export interface PopoverProps extends AntdPopoverProps {
+export interface PopoverProps {
+  placement?: string;
+  title?: ReactNode;
+  trigger?: string | string[];
+  content?: ReactNode;
+  children?: ReactNode;
   forceRender?: boolean;
+  [key: string]: any;
 }
 
-const Popover = (props: PopoverProps) => <AntdPopover {...props} />;
+const Popover = ({ children, ...props }: PopoverProps) => (
+  <AntdPopover {...props}>{children}</AntdPopover>
+);
 
 export default Popover;
