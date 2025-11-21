@@ -23,6 +23,7 @@ import { Input, TextArea } from 'src/components/Input';
 import Button from 'src/components/Button';
 import { AsyncSelect, Row, Col, AntdForm } from 'src/components';
 // eslint-disable-next-line no-restricted-imports
+// @ts-expect-error - antd types are not fully typed
 import { SelectValue } from 'antd/lib/select'; // TODO: Remove antd
 import rison from 'rison';
 import {
@@ -39,7 +40,7 @@ import {
 import Icons from 'src/components/Icons';
 import Chart, { Slice } from 'src/types/Chart';
 import withToasts from 'src/components/MessageToasts/withToasts';
-import { loadTags } from 'src/components/Tags/utils';
+import { loadTags, sortTagsAlphabetically } from 'src/components/Tags/utils';
 import { fetchTags, OBJECT_TYPES } from 'src/features/tags/tags';
 import TagType from 'src/types/TagType';
 
@@ -223,7 +224,7 @@ function PropertiesModal({
           objectId: slice.slice_id,
           includeTypes: false,
         },
-        (tags: TagType[]) => setTags(tags),
+        (tags: TagType[]) => setTags(sortTagsAlphabetically(tags)),
         error => {
           showError(error);
         },
@@ -238,7 +239,7 @@ function PropertiesModal({
       id: r.value,
       name: r.label,
     }));
-    setTags(parsedTags);
+    setTags(sortTagsAlphabetically(parsedTags));
   };
 
   const handleClearTags = () => {
@@ -268,6 +269,7 @@ function PropertiesModal({
             buttonSize="small"
             onClick={onHide}
             cta
+            placement="top"
           >
             {t('Cancel')}
           </Button>
@@ -286,6 +288,7 @@ function PropertiesModal({
                 : ''
             }
             cta
+            placement="top"
           >
             {t('Save')}
           </Button>
@@ -371,6 +374,7 @@ function PropertiesModal({
             </FormItem>
             <h3 style={{ marginTop: '1em' }}>{t('Access')}</h3>
             <FormItem label={ownersLabel}>
+              {/* @ts-expect-error - AsyncSelect has default values for required props */}
               <AsyncSelect
                 ariaLabel={ownersLabel}
                 mode="multiple"
@@ -392,6 +396,7 @@ function PropertiesModal({
             )}
             {isFeatureEnabled(FeatureFlag.TaggingSystem) && (
               <FormItem>
+                {/* @ts-expect-error - AsyncSelect has default values for required props */}
                 <AsyncSelect
                   ariaLabel="Tags"
                   mode="multiple"

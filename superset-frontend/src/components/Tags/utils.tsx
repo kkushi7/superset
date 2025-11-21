@@ -50,6 +50,21 @@ export const tagToSelectOption = (
   key: tag.id,
 });
 
+/**
+ * Sorts tags alphabetically by name (case-insensitive).
+ * This ensures consistent tag ordering across all views.
+ *
+ * @param tags - Array of tags to sort
+ * @returns New array with tags sorted alphabetically by name
+ */
+export const sortTagsAlphabetically = <T extends { name: string }>(
+  tags: T[],
+): T[] => {
+  return [...tags].sort((a, b) =>
+    a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }),
+  );
+};
+
 export const loadTags = async (
   search: string,
   page: number,

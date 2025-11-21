@@ -44,7 +44,7 @@ import FilterScopeModal from 'src/dashboard/components/filterscope/FilterScopeMo
 import withToasts from 'src/components/MessageToasts/withToasts';
 import TagType from 'src/types/TagType';
 import { fetchTags, OBJECT_TYPES } from 'src/features/tags/tags';
-import { loadTags } from 'src/components/Tags/utils';
+import { loadTags, sortTagsAlphabetically } from 'src/components/Tags/utils';
 import {
   applyColors,
   getColorNamespace,
@@ -440,6 +440,7 @@ const PropertiesModal = ({
         <Col xs={24} md={12}>
           <h3 style={{ marginTop: '1em' }}>{t('Access')}</h3>
           <StyledFormItem label={t('Owners')}>
+            {/* @ts-ignore - AsyncSelect has default values for required props */}
             <AsyncSelect
               allowClear
               ariaLabel={t('Owners')}
@@ -486,6 +487,7 @@ const PropertiesModal = ({
         <Row gutter={16}>
           <Col xs={24} md={12}>
             <StyledFormItem label={t('Owners')}>
+              {/* @ts-ignore - AsyncSelect has default values for required props */}
               <AsyncSelect
                 allowClear
                 allowNewOptions
@@ -507,6 +509,7 @@ const PropertiesModal = ({
           </Col>
           <Col xs={24} md={12}>
             <StyledFormItem label={t('Roles')}>
+              {/* @ts-expect-error - AsyncSelect has default values for required props */}
               <AsyncSelect
                 allowClear
                 ariaLabel={t('Roles')}
@@ -574,7 +577,7 @@ const PropertiesModal = ({
           objectId: dashboardId,
           includeTypes: false,
         },
-        (tags: TagType[]) => setTags(tags),
+        (tags: TagType[]) => setTags(sortTagsAlphabetically(tags)),
         (error: Response) => {
           addDangerToast(`Error fetching tags: ${error.text}`);
         },
@@ -589,7 +592,7 @@ const PropertiesModal = ({
       id: r.value,
       name: r.label,
     }));
-    setTags(parsedTags);
+    setTags(sortTagsAlphabetically(parsedTags));
   };
 
   return (
@@ -605,6 +608,7 @@ const PropertiesModal = ({
             onClick={handleOnCancel}
             data-test="properties-modal-cancel-button"
             cta
+            placement="top"
           >
             {t('Cancel')}
           </Button>
@@ -623,6 +627,7 @@ const PropertiesModal = ({
                   )
                 : ''
             }
+            placement="top"
           >
             {saveLabel}
           </Button>
@@ -701,6 +706,7 @@ const PropertiesModal = ({
           <Row gutter={16}>
             <Col xs={24} md={12}>
               <StyledFormItem>
+                {/* @ts-expect-error - AsyncSelect has default values for required props */}
                 <AsyncSelect
                   ariaLabel="Tags"
                   mode="multiple"
@@ -708,6 +714,7 @@ const PropertiesModal = ({
                   options={loadTags}
                   onChange={handleChangeTags}
                   allowClear
+                  disabled={isLoading}
                 />
               </StyledFormItem>
               <p className="help-block">
@@ -722,6 +729,7 @@ const PropertiesModal = ({
               <Button
                 buttonStyle="link"
                 onClick={() => setIsAdvancedOpen(!isAdvancedOpen)}
+                placement="top"
                 css={css`
                   padding: 0;
                 `}
