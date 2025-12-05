@@ -18,7 +18,9 @@
  */
 import { useHistory } from 'react-router-dom';
 import Button from 'src/components/Button';
-import { t } from '@superset-ui/core';
+import { DropdownButton } from 'src/components/DropdownButton';
+import { Menu } from 'src/components/Menu';
+import { t, css } from '@superset-ui/core';
 import { useSingleViewResource } from 'src/views/CRUD/hooks';
 import { logEvent } from 'src/logger/actions';
 import withToasts from 'src/components/MessageToasts/withToasts';
@@ -85,44 +87,95 @@ function Footer({
 
   const tooltipText = t('Select a database table.');
 
-  const onSave = () => {
-    if (datasetObject) {
-      const data = {
-        database: datasetObject.db?.id,
-        catalog: datasetObject.catalog,
-        schema: datasetObject.schema,
-        table_name: datasetObject.table_name,
-      };
-      createResource(data).then(response => {
-        if (!response) {
-          return;
-        }
-        if (typeof response === 'number') {
-          logEvent(LOG_ACTIONS_DATASET_CREATION_SUCCESS, datasetObject);
-          // When a dataset is created the response we get is its ID number
-          history.push(`/chart/add/?dataset=${datasetObject.table_name}`);
-        }
-      });
+  const createDataset = () => {
+    if (!datasetObject) {
+      return Promise.resolve(null);
     }
+    const data = {
+      database: datasetObject.db?.id,
+      catalog: datasetObject.catalog,
+      schema: datasetObject.schema,
+      table_name: datasetObject.table_name,
+    };
+    return createResource(data);
+  };
+
+  const onSaveAndCreateChart = () => {
+    createDataset().then(response => {
+      if (!response) {
+        return;
+      }
+      if (typeof response === 'number' && datasetObject) {
+        logEvent(LOG_ACTIONS_DATASET_CREATION_SUCCESS, datasetObject);
+        // When a dataset is created the response we get is its ID number
+        history.push(`/chart/add/?dataset=${datasetObject.table_name}`);
+      }
+    });
+  };
+
+  const onSaveAndReturnToList = () => {
+    createDataset().then(response => {
+      if (!response) {
+        return;
+      }
+      if (typeof response === 'number' && datasetObject) {
+        logEvent(LOG_ACTIONS_DATASET_CREATION_SUCCESS, datasetObject);
+        // Navigate to dataset list page
+        history.push('/tablemodelview/list/');
+      }
+    });
   };
 
   const CREATE_DATASET_TEXT = t('Create dataset and create chart');
+  const CREATE_DATASET_ONLY_TEXT = t('Create dataset only');
   const disabledCheck =
     !datasetObject?.table_name ||
     !hasColumns ||
     datasets?.includes(datasetObject?.table_name);
 
+  const dropdownMenu = (
+    <Menu>
+      <Menu.Item onClick={onSaveAndReturnToList}>
+        {CREATE_DATASET_ONLY_TEXT}
+      </Menu.Item>
+    </Menu>
+  );
+
   return (
     <>
-      <Button onClick={cancelButtonOnClick}>{t('Cancel')}</Button>
-      <Button
-        buttonStyle="primary"
-        disabled={disabledCheck}
-        tooltip={!datasetObject?.table_name ? tooltipText : undefined}
-        onClick={onSave}
-      >
-        {CREATE_DATASET_TEXT}
+      <Button onClick={cancelButtonOnClick} placement="top">
+        {t('Cancel')}
       </Button>
+      <div
+        css={css`
+          /* Target the dropdown trigger button (second button in the group) */
+          .antd5-btn-group > .antd5-btn:last-child:not(:first-child) {
+            /* Hide all existing icons */
+            .anticon {
+              display: none !important;
+            }
+            /* Add down arrow using CSS */
+            &::after {
+              content: '▼';
+              display: inline-block;
+              font-size: 10px;
+              margin-left: 4px;
+              vertical-align: middle;
+            }
+          }
+        `}
+      >
+        <DropdownButton
+          type="primary"
+          disabled={disabledCheck}
+          tooltip={!datasetObject?.table_name ? tooltipText : undefined}
+          tooltipPlacement="top"
+          onClick={onSaveAndCreateChart}
+          dropdownRender={() => dropdownMenu}
+        >
+          {CREATE_DATASET_TEXT}
+        </DropdownButton>
+      </div>
     </>
   );
 }
